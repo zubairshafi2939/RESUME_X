@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Upload Resume</title>
+</head>
+<body>
+    <h1>Upload your resume (PDF)</h1>
+
+    <!-- enctype="multipart/form-data" is REQUIRED for file uploads -->
+    <!-- without it, the browser won't actually send the file bytes -->
+    <form method="POST" enctype="multipart/form-data">
+        {% csrf_token %}  <!-- Django's built-in protection against cross-site request forgery -->
+        {{ form.as_p }}   <!-- renders each form field wrapped in a <p> tag -->
+        <button type="submit">Upload</button>
+    </form>
+</body>
+</html>

@@ -116,3 +116,5 @@ USE_TZ = True
 # https://docs.djangoproject.com/en/6.0/howto/static-files/
 
 STATIC_URL = 'static/'
+MEDIA_URL = '/media/'  # URL prefix for accessing uploaded files in the browser
+MEDIA_ROOT = BASE_DIR / 'media'  # actual folder on disk where files get saved
