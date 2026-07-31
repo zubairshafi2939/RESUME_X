@@ -1,3 +1,7 @@
+from decouple import config
+
+# config() reads from .env automatically 
+GEMINI_API_KEY = config('GEMINI_API_KEY')
 """
 Django settings for resumex_core project.
 
