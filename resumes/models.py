@@ -6,6 +6,8 @@ class Resume(models.Model):
     uploaded_at = models.DateTimeField(auto_now_add= True)
     raw_text = models.TextField(blank=True,null=True)
     something = models.TextField(blank=True,null=True)
+    # phase 7 or 8 line aded
+    generated_latex = models.TextField(blank=True, null=True)
     def __str__(self):
         return f"Resume #{self.id} - uploaded {self.uploaded_at.strftime('%Y-%m-%d')}"
 

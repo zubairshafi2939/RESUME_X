@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Resume Editor</title>
+    <style>
+        /* Split-pane layout: editor on left, PDF preview on right */
+        body { margin: 0; display: flex; height: 100vh; font-family: sans-serif; }
+        #editor-pane { width: 50%; height: 100%; overflow: auto; }
+        #preview-pane { width: 50%; height: 100%; border: none; }
+        #toolbar { position: absolute; top: 10px; right: 55%; z-index: 10; }
+    </style>
+</head>
+<body>
+    <div id="editor-pane"></div>
+
+    <!-- iframe reloads to show the freshly compiled PDF after each save -->
+    <embed id="preview-pane" src="/resumes/preview/{{ resume.id }}/" type="application/pdf" width="50%" height="100%">
+
+    <div id="toolbar">
+        <button id="save-btn">Save & Recompile</button>
+    </div>
+
+    <script type="module">
+        // Importing CodeMirror 6 modules directly from a CDN, no build step
+        import { EditorView, basicSetup } from "https://esm.sh/codemirror@6.0.1";
+        import { StreamLanguage } from "https://esm.sh/@codemirror/language@6.0.0";
+        import { stex } from "https://esm.sh/@codemirror/legacy-modes@6.5.1/mode/stex";
+
+        // basicSetup bundles line numbers, syntax highlighting hooks,
+        // undo/redo, etc. — saves writing dozens of extension configs manually
+        const editor = new EditorView({
+            doc: "{{ resume.generated_latex|escapejs }}",  // Django's escapejs prevents
+            // the LaTeX content (which may contain quotes/backslashes) from
+            // breaking the JavaScript string it's being inserted into
+            extensions: [
+                basicSetup,
+                StreamLanguage.define(stex)  // gives LaTeX-aware syntax highlighting
+            ],
+            parent: document.getElementById("editor-pane")
+        });
+
+        // sendPrompt-style save button: grabs current editor content,
+        // POSTs it back to Django to re-save + recompile
+        document.getElementById("save-btn").addEventListener("click", async () => {
+            const latexContent = editor.state.doc.toString();
+
+            const response = await fetch("{% url 'save_and_recompile' resume.id %}", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    "X-CSRFToken": "{{ csrf_token }}"
+                },
+                body: JSON.stringify({ latex: latexContent })
+            });
+
+            if (response.ok) {
+                // Reload the iframe to show the newly compiled PDF
+                document.getElementById("preview-pane").src =
+                    "/resumes/preview/{{ resume.id }}/?t=" + Date.now();
+                    // ?t=timestamp forces the browser to bypass its cache
+            } else {
+                alert("Save failed — check your LaTeX syntax.");
+            }
+        });
+    </script>
+</body>
+</html>
