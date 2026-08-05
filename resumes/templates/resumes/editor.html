@@ -1,67 +1,88 @@
-<!DOCTYPE html>
-<html>
-<head>
-    <title>Resume Editor</title>
-    <style>
-        /* Split-pane layout: editor on left, PDF preview on right */
-        body { margin: 0; display: flex; height: 100vh; font-family: sans-serif; }
-        #editor-pane { width: 50%; height: 100%; overflow: auto; }
-        #preview-pane { width: 50%; height: 100%; border: none; }
-        #toolbar { position: absolute; top: 10px; right: 55%; z-index: 10; }
-    </style>
-</head>
-<body>
+{% extends 'resumes/base.html' %}
+
+{% block title %}Editor{% endblock %}
+
+{% block content %}
+<style>
+    /* Override the base .container centering — editor needs full width */
+    .container { max-width: 100% !important; margin: 0 !important; border-radius: 0 !important; box-shadow: none !important; padding: 0 !important; }
+
+    #editor-toolbar {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 14px 24px;
+        background: #1a1a2e;
+        color: white;
+    }
+    #editor-toolbar h2 { font-size: 18px; font-weight: 500; }
+    #save-btn {
+        background: #4f46e5;
+        color: white;
+        border: none;
+        padding: 10px 20px;
+        border-radius: 6px;
+        cursor: pointer;
+        font-size: 14px;
+    }
+    #save-btn:hover { background: #4338ca; }
+    #save-btn:disabled { background: #999; cursor: not-allowed; }
+
+    #split-view { display: flex; height: calc(100vh - 60px); }
+    #editor-pane { width: 50%; overflow: auto; border-right: 1px solid #ddd; }
+    #preview-pane { width: 50%; height: 100%; }
+</style>
+
+<div id="editor-toolbar">
+    <h2>Editing Resume #{{ resume.id }}</h2>
+    <button id="save-btn">Save & Recompile</button>
+</div>
+
+<div id="split-view">
     <div id="editor-pane"></div>
+    <embed id="preview-pane" src="{% url 'preview_resume' resume.id %}" type="application/pdf">
+</div>
 
-    <!-- iframe reloads to show the freshly compiled PDF after each save -->
-    <embed id="preview-pane" src="/resumes/preview/{{ resume.id }}/" type="application/pdf" width="50%" height="100%">
+<script type="module">
+    import { EditorView, basicSetup } from "https://esm.sh/codemirror@6.0.1";
+    import { StreamLanguage } from "https://esm.sh/@codemirror/language@6.0.0";
+    import { stex } from "https://esm.sh/@codemirror/legacy-modes@6.5.1/mode/stex";
 
-    <div id="toolbar">
-        <button id="save-btn">Save & Recompile</button>
-    </div>
+    const editor = new EditorView({
+        doc: "{{ resume.generated_latex|escapejs }}",
+        extensions: [basicSetup, StreamLanguage.define(stex)],
+        parent: document.getElementById("editor-pane")
+    });
 
-    <script type="module">
-        // Importing CodeMirror 6 modules directly from a CDN, no build step
-        import { EditorView, basicSetup } from "https://esm.sh/codemirror@6.0.1";
-        import { StreamLanguage } from "https://esm.sh/@codemirror/language@6.0.0";
-        import { stex } from "https://esm.sh/@codemirror/legacy-modes@6.5.1/mode/stex";
+    const saveBtn = document.getElementById("save-btn");
 
-        // basicSetup bundles line numbers, syntax highlighting hooks,
-        // undo/redo, etc. — saves writing dozens of extension configs manually
-        const editor = new EditorView({
-            doc: "{{ resume.generated_latex|escapejs }}",  // Django's escapejs prevents
-            // the LaTeX content (which may contain quotes/backslashes) from
-            // breaking the JavaScript string it's being inserted into
-            extensions: [
-                basicSetup,
-                StreamLanguage.define(stex)  // gives LaTeX-aware syntax highlighting
-            ],
-            parent: document.getElementById("editor-pane")
+    saveBtn.addEventListener("click", async () => {
+        saveBtn.disabled = true;
+        saveBtn.textContent = "Compiling...";
+
+        const latexContent = editor.state.doc.toString();
+
+        const response = await fetch("{% url 'save_and_recompile' resume.id %}", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "X-CSRFToken": "{{ csrf_token }}"
+            },
+            body: JSON.stringify({ latex: latexContent })
         });
 
-        // sendPrompt-style save button: grabs current editor content,
-        // POSTs it back to Django to re-save + recompile
-        document.getElementById("save-btn").addEventListener("click", async () => {
-            const latexContent = editor.state.doc.toString();
+        if (response.ok) {
+            document.getElementById("preview-pane").src =
+                "{% url 'preview_resume' resume.id %}?t=" + Date.now();
+            saveBtn.textContent = "Saved ✓";
+        } else {
+            saveBtn.textContent = "Failed — check syntax";
+        }
 
-            const response = await fetch("{% url 'save_and_recompile' resume.id %}", {
-                method: "POST",
-                headers: {
-                    "Content-Type": "application/json",
-                    "X-CSRFToken": "{{ csrf_token }}"
-                },
-                body: JSON.stringify({ latex: latexContent })
-            });
-
-            if (response.ok) {
-                // Reload the iframe to show the newly compiled PDF
-                document.getElementById("preview-pane").src =
-                    "/resumes/preview/{{ resume.id }}/?t=" + Date.now();
-                    // ?t=timestamp forces the browser to bypass its cache
-            } else {
-                alert("Save failed — check your LaTeX syntax.");
-            }
-        });
-    </script>
-</body>
-</html>
+        setTimeout(() => {
+            saveBtn.disabled = false;
+            saveBtn.textContent = "Save & Recompile";
+        }, 2000);
+    });
+</script>
+{% endblock %}
