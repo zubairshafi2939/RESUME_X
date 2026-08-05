@@ -66,27 +66,41 @@ def generate_resume(request, resume_id):
     return redirect('upload_resume')
 def upload_resume(request):
     if request.method == 'POST':
-        form = ResumeUploadForm(request.POST,request.FILES)
+        form = ResumeUploadForm(request.POST, request.FILES)
+
         if form.is_valid():
             resume = form.save()
+
+            # Phase 4: extract text
             extracted_text = extract_text_from_pdf(resume.file.path)
             resume.raw_text = extracted_text
-            resume.something = extracted_text
             resume.save()
+
             if extracted_text:
                 try:
+                    # Phase 5: AI structuring
                     structured_data = extract_structured_data(extracted_text)
-                    ParsedData.objects.create(
-                        resume=resume,
-                        structured_json=structured_data
-                    )
+                    ParsedData.objects.create(resume=resume, structured_json=structured_data)
+
+                    # Phase 7: reflow using whichever template exists
+                    # (Step 4 below replaces this with real template selection)
+                    template = Template.objects.first()
+                    if template:
+                        final_latex = reflow_to_latex(template.latex_content, structured_data)
+                        resume.generated_latex = final_latex
+                        resume.save()
+
                 except json.JSONDecodeError:
                     pass
 
-            return redirect('upload_resume')
+            # Instead of redirecting back to the blank upload form,
+            # send the user straight into the editor for THIS resume
+            return redirect('editor_view', resume_id=resume.id)
+
     else:
         form = ResumeUploadForm()
-    return render(request,'resumes/upload.html',{'form':form})
+
+    return render(request, 'resumes/upload.html', {'form': form})
 
 def upload_template(request):
     if request.method == 'POST':

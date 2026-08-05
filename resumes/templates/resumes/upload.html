@@ -1,17 +1,18 @@
-<!DOCTYPE html>
-<html>
-<head>
-    <title>Upload Resume</title>
-</head>
-<body>
-    <h1>Upload your resume (PDF)</h1>
+{% extends 'resumes/base.html' %}
 
-    <!-- enctype="multipart/form-data" is REQUIRED for file uploads -->
-    <!-- without it, the browser won't actually send the file bytes -->
+{% block title %}Upload Resume{% endblock %}
+
+{% block content %}
+    <h1>ResumeX</h1>
+    <p class="subtitle">Upload your resume and turn it into a polished LaTeX document.</p>
+
     <form method="POST" enctype="multipart/form-data">
-        {% csrf_token %}  <!-- Django's built-in protection against cross-site request forgery -->
-        {{ form.as_p }}   <!-- renders each form field wrapped in a <p> tag -->
-        <button type="submit">Upload</button>
+        {% csrf_token %}
+        {{ form.as_p }}
+        <button type="submit" class="btn">Upload & Generate</button>
     </form>
-</body>
-</html>
+
+    <p style="margin-top: 24px;">
+        <a href="{% url 'upload_template' %}">Manage templates</a>
+    </p>
+{% endblock %}
